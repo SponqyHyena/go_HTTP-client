@@ -1,3 +1,3 @@
-module github.com/SponqyHyena/go_HTTP-client.git
+module github.com/SponqyHyena/go_HTTP-client
 
-go 1.25.1
+go 1.22.12
