@@ -12,9 +12,9 @@ import (
 const (
 	serverURL              = "http://srv.msk01.gigacorp.local/_stats"
 	loadAverageThreshold   = 30.0
-	memoryUsageThreshold   = 0.80
-	diskUsageThreshold     = 0.90
-	networkUsageThreshold  = 0.90
+	memoryUsageThreshold   = 80
+	diskUsageThreshold     = 90
+	networkUsageThreshold  = 90
 	pollInterval           = 10 * time.Second
 	maxConsecutiveFailures = 3
 )
@@ -69,17 +69,29 @@ func main() {
 			continue
 		}
 
-		var vals [7]float64
-		ok := true
-		for i, p := range parts {
-			v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		loadAvgStr := strings.TrimSpace(parts[0])
+		loadAvg, err := strconv.ParseFloat(loadAvgStr, 64)
+		if err != nil {
+			failCount++
+			if failCount >= maxConsecutiveFailures {
+				fmt.Println("Unable to fetch server statistic")
+			}
+			time.Sleep(pollInterval)
+			continue
+		}
+
+		var nums [6]uint64
+		bad := false
+		for i := 0; i < 6; i++ {
+			p := strings.TrimSpace(parts[i+1])
+			v, err := strconv.ParseUint(p, 10, 64)
 			if err != nil {
-				ok = false
+				bad = true
 				break
 			}
-			vals[i] = v
+			nums[i] = v
 		}
-		if !ok {
+		if bad {
 			failCount++
 			if failCount >= maxConsecutiveFailures {
 				fmt.Println("Unable to fetch server statistic")
@@ -90,40 +102,38 @@ func main() {
 
 		failCount = 0
 
-		loadAvg := vals[0]
-		totalMem := vals[1]
-		usedMem := vals[2]
-		totalDisk := vals[3]
-		usedDisk := vals[4]
-		totalNet := vals[5]
-		usedNet := vals[6]
+		totalMem := nums[0]
+		usedMem := nums[1]
+		totalDisk := nums[2]
+		usedDisk := nums[3]
+		totalNet := nums[4]
+		usedNet := nums[5]
 
 		if loadAvg > loadAverageThreshold {
-			fmt.Printf("Load Average is too high: %s\n", toIntStr(loadAvg))
+			fmt.Printf("Load Average is too high: %d\n", int(loadAvg))
 		}
 
 		if totalMem > 0 {
-			memUsageRatio := usedMem / totalMem
-			if memUsageRatio >= memoryUsageThreshold {
-				percent := int64((usedMem * 100.0) / totalMem)
-				fmt.Printf("Memory usage too high: %d%%\n", percent)
+			usedPercentMem := int((usedMem * 100) / totalMem)
+			if usedPercentMem >= memoryUsageThreshold {
+				fmt.Printf("Memory usage too high: %d%%\n", usedPercentMem)
 			}
 		}
 
 		if totalDisk > 0 {
-			diskUsageRatio := usedDisk / totalDisk
-			if diskUsageRatio >= diskUsageThreshold {
+			usedPercentDisk := int((usedDisk * 100) / totalDisk)
+			if usedPercentDisk >= diskUsageThreshold {
 				freeBytes := totalDisk - usedDisk
-				freeMB := int64(freeBytes / (1024.0 * 1024.0))
+				freeMB := freeBytes / (1024 * 1024)
 				fmt.Printf("Free disk space is too low: %d Mb left\n", freeMB)
 			}
 		}
 
 		if totalNet > 0 {
-			netUsageRatio := usedNet / totalNet
+			netUsageRatio := int((usedNet * 100) / totalNet)
 			if netUsageRatio >= networkUsageThreshold {
 				freeBytes := totalNet - usedNet
-				freeMbit := int64(freeBytes / 1000000.0)
+				freeMbit := freeBytes / 1000000
 				fmt.Printf("Network bandwidth usage high: %d Mbit/s available\n", freeMbit)
 			}
 		}
