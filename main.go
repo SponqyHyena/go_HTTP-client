@@ -19,8 +19,8 @@ const (
 	maxConsecutiveFailures = 3
 )
 
-func formatFloat(f float64) string {
-	return strconv.FormatFloat(f, 'f', -1, 64)
+func toIntStr(f float64) string {
+	return strconv.FormatInt(int64(f), 10)
 }
 
 func main() {
@@ -30,7 +30,7 @@ func main() {
 		resp, err := http.Get(serverURL)
 		if err != nil {
 			failCount++
-			if failCount == maxConsecutiveFailures {
+			if failCount >= maxConsecutiveFailures {
 				fmt.Println("Unable to fetch server statistic")
 			}
 			time.Sleep(pollInterval)
@@ -40,7 +40,7 @@ func main() {
 		if resp.StatusCode != http.StatusOK {
 			resp.Body.Close()
 			failCount++
-			if failCount == maxConsecutiveFailures {
+			if failCount >= maxConsecutiveFailures {
 				fmt.Println("Unable to fetch server statistic")
 			}
 			time.Sleep(pollInterval)
@@ -51,37 +51,37 @@ func main() {
 		resp.Body.Close()
 		if err != nil {
 			failCount++
-			if failCount == maxConsecutiveFailures {
+			if failCount >= maxConsecutiveFailures {
 				fmt.Println("Unable to fetch server statistic")
 			}
 			time.Sleep(pollInterval)
 			continue
 		}
 
-		dataStr := strings.TrimSpace(string(body))
-		parts := strings.Split(dataStr, ",")
+		s := strings.TrimSpace(string(body))
+		parts := strings.Split(s, ",")
 		if len(parts) != 7 {
 			failCount++
-			if failCount == maxConsecutiveFailures {
+			if failCount >= maxConsecutiveFailures {
 				fmt.Println("Unable to fetch server statistic")
 			}
 			time.Sleep(pollInterval)
 			continue
 		}
 
-		values := make([]float64, 7)
-		bad := false
+		var vals [7]float64
+		ok := true
 		for i, p := range parts {
 			v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
 			if err != nil {
-				bad = true
+				ok = false
 				break
 			}
-			values[i] = v
+			vals[i] = v
 		}
-		if bad {
+		if !ok {
 			failCount++
-			if failCount == maxConsecutiveFailures {
+			if failCount >= maxConsecutiveFailures {
 				fmt.Println("Unable to fetch server statistic")
 			}
 			time.Sleep(pollInterval)
@@ -90,41 +90,42 @@ func main() {
 
 		failCount = 0
 
-		loadAvg := values[0]
-		totalMem := values[1]
-		usedMem := values[2]
-		totalDisk := values[3]
-		usedDisk := values[4]
-		totalNet := values[5]
-		usedNet := values[6]
+		loadAvg := vals[0]
+		totalMem := vals[1]
+		usedMem := vals[2]
+		totalDisk := vals[3]
+		usedDisk := vals[4]
+		totalNet := vals[5]
+		usedNet := vals[6]
 
-		if loadAvg > loadAverageThreshold {
-			fmt.Printf("Load Average is too high: %s\n", formatFloat(loadAvg))
+		if totalNet > 0 {
+			netUsage := usedNet / totalNet
+			if netUsage > networkUsageThreshold {
+				freeBytes := totalNet - usedNet
+				freeMbit := int64((freeBytes * 8.0) / 1000000.0)
+				fmt.Printf("Network bandwidth usage high: %d Mbit/s available\n", freeMbit)
+			}
 		}
 
 		if totalMem > 0 {
 			memUsage := usedMem / totalMem
 			if memUsage > memoryUsageThreshold {
-				percent := memUsage * 100
-				fmt.Printf("Memory usage too high: %s%%\n", formatFloat(percent))
+				percent := int64((usedMem * 100.0) / totalMem)
+				fmt.Printf("Memory usage too high: %d%%\n", percent)
 			}
+		}
+
+		if loadAvg > loadAverageThreshold {
+			la := int64(loadAvg) // усечение
+			fmt.Printf("Load Average is too high: %d\n", la)
 		}
 
 		if totalDisk > 0 {
 			diskUsage := usedDisk / totalDisk
 			if diskUsage > diskUsageThreshold {
 				freeBytes := totalDisk - usedDisk
-				freeMB := freeBytes / (1024.0 * 1024.0)
-				fmt.Printf("Free disk space is too low: %s Mb left\n", formatFloat(freeMB))
-			}
-		}
-
-		if totalNet > 0 {
-			netUsage := usedNet / totalNet
-			if netUsage > networkUsageThreshold {
-				freeBytesPerSec := totalNet - usedNet
-				freeMbitPerSec := (freeBytesPerSec * 8.0) / (1024.0 * 1024.0)
-				fmt.Printf("Network bandwidth usage high: %s Mbit/s available\n", formatFloat(freeMbitPerSec))
+				freeMB := int64(freeBytes / (1024.0 * 1024.0))
+				fmt.Printf("Free disk space is too low: %d Mb left\n", freeMB)
 			}
 		}
 
