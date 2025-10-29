@@ -98,34 +98,33 @@ func main() {
 		totalNet := vals[5]
 		usedNet := vals[6]
 
-		if totalNet > 0 {
-			netUsage := usedNet / totalNet
-			if netUsage > networkUsageThreshold {
-				freeBytes := totalNet - usedNet
-				freeMbit := int64((freeBytes * 8.0) / 1000000.0)
-				fmt.Printf("Network bandwidth usage high: %d Mbit/s available\n", freeMbit)
-			}
+		if loadAvg > loadAverageThreshold {
+			fmt.Printf("Load Average is too high: %s\n", toIntStr(loadAvg))
 		}
 
 		if totalMem > 0 {
-			memUsage := usedMem / totalMem
-			if memUsage > memoryUsageThreshold {
+			memUsageRatio := usedMem / totalMem
+			if memUsageRatio >= memoryUsageThreshold {
 				percent := int64((usedMem * 100.0) / totalMem)
 				fmt.Printf("Memory usage too high: %d%%\n", percent)
 			}
 		}
 
-		if loadAvg > loadAverageThreshold {
-			la := int64(loadAvg) // усечение
-			fmt.Printf("Load Average is too high: %d\n", la)
-		}
-
 		if totalDisk > 0 {
-			diskUsage := usedDisk / totalDisk
-			if diskUsage > diskUsageThreshold {
+			diskUsageRatio := usedDisk / totalDisk
+			if diskUsageRatio >= diskUsageThreshold {
 				freeBytes := totalDisk - usedDisk
 				freeMB := int64(freeBytes / (1024.0 * 1024.0))
 				fmt.Printf("Free disk space is too low: %d Mb left\n", freeMB)
+			}
+		}
+
+		if totalNet > 0 {
+			netUsageRatio := usedNet / totalNet
+			if netUsageRatio >= networkUsageThreshold {
+				freeBytes := totalNet - usedNet
+				freeMbit := int64((freeBytes * 8.0) / 1000000.0)
+				fmt.Printf("Network bandwidth usage high: %d Mbit/s available\n", freeMbit)
 			}
 		}
 
