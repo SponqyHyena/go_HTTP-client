@@ -123,7 +123,7 @@ func main() {
 			netUsageRatio := usedNet / totalNet
 			if netUsageRatio >= networkUsageThreshold {
 				freeBytes := totalNet - usedNet
-				freeMbit := int64((freeBytes * 8.0) / 1000000.0)
+				freeMbit := int64(freeBytes / 1000000.0)
 				fmt.Printf("Network bandwidth usage high: %d Mbit/s available\n", freeMbit)
 			}
 		}
